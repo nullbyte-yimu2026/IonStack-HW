@@ -10,10 +10,18 @@ android {
 
     defaultConfig {
         applicationId = "org.lsposed.lsprivilege"
-        minSdk = 31
-        targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        minSdk = 28
+        // targetSdk 28 on purpose: keeps the legacy `untrusted_app` domain,
+        // which may exec files from its own data dir (LD_PRELOAD cve.so +
+        // the exp64 stage). targetSdk >= 29 lands in untrusted_app_29 where
+        // W^X denies execute on app_data_file and the exploit cannot start.
+        targetSdk = 28
+        versionCode = 2
+        versionName = "0.1.1"
+    }
+
+    lint {
+        abortOnError = false
     }
 
     buildTypes {

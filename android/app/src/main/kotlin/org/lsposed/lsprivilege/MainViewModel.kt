@@ -29,6 +29,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state
 
     private var runner: OrchestrationRunner? = null
+    private var logWriter: java.io.BufferedWriter? = null
+    private val logLock = Any()
+
+    /** Mirror of every log line, pullable via
+     *  `adb pull /sdcard/Android/data/org.lsposed.lsprivilege/files/logs/`. */
+    private fun openLogSink(): File {
+        val dir = File(defaultImportDir().parentFile, "logs")
+        dir.mkdirs()
+        val f = File(dir, "run-${System.currentTimeMillis()}.log")
+        logWriter = f.outputStream().bufferedWriter(Charsets.UTF_8)
+        return f
+    }
+
+    private fun writeLog(line: String) {
+        synchronized(logLock) {
+            runCatching {
+                logWriter?.let {
+                    it.write(line)
+                    it.newLine()
+                    it.flush()
+                }
+            }
+        }
+    }
+
+    private fun closeLogSink() {
+        synchronized(logLock) {
+            runCatching { logWriter?.close() }
+            logWriter = null
+        }
+    }
 
     init {
         refreshAssetStatus()
@@ -71,10 +102,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             logLines = emptyList(),
         )
 
+        val logFile = openLogSink()
+
         viewModelScope.launch(Dispatchers.IO) {
             val r = OrchestrationRunner(
                 context = getApplication(),
                 log = { line ->
+                    writeLog(line)
                     _state.value = _state.value.let { s ->
                         s.copy(logLines = s.logLines + line)
                     }
@@ -87,7 +121,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
             runner = r
             val rc = r.run(importDir, managerPackage)
+            writeLog("<o> exit code: $rc (log file: ${logFile.absolutePath})")
             runner = null
+            closeLogSink()
             _state.value = _state.value.copy(running = false, exitCode = rc)
             refreshAssetStatus()
         }

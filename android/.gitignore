@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Device assets are filled by the prepareDeviceAssets task at build time.
+app/src/main/assets/
